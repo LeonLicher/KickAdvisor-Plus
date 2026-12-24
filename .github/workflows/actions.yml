@@ -2,8 +2,13 @@ name: Run Daily Predictions
 
 on:
   schedule:
-    - cron: '30 21 * * *'  # Runs every day at 22:30 UTC
+    - cron: '30 21 * * *'  # Every day at 21:30 UTC
   workflow_dispatch:
+    inputs:
+      budgets_only:
+        description: Check budgets and update history without predictions or email
+        type: boolean
+        default: false
 
 jobs:
   run-daily-predictions:
@@ -22,11 +27,34 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      # Only encrypted events can enter the shared Actions cache.
+      - name: Restore budget history
+        uses: actions/cache@v4
+        with:
+          path: .budget-history/history.enc
+          key: budget-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            budget-v1-
+
       - name: Run daily_predictions.py
         env:
+          BUDGETS_ONLY: ${{ inputs.budgets_only }}
           EMAIL_USER: ${{ secrets.EMAIL_USER }}
           EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          BUDGET_HISTORY_KEY: ${{ secrets.BUDGET_HISTORY_KEY }}
           KICK_USER: ${{ secrets.KICK_USER }}
           KICK_PASS: ${{ secrets.KICK_PASS }}
         run: |
-          python daily_predictions.py
+          if [[ "$BUDGETS_ONLY" == "true" ]]; then
+            python daily_predictions.py --budgets-only > /dev/null
+            echo "Budget check completed without email."
+          elif [[ -n "$EMAIL_USER" ]]; then
+            python daily_predictions.py > /dev/null
+            echo "Daily report completed."
+          else
+            python daily_predictions.py
+          fi
+          if [[ -n "$BUDGET_HISTORY_KEY" ]]; then
+            test -s .budget-history/history.enc
+            echo "Encrypted history saved."
+          fi

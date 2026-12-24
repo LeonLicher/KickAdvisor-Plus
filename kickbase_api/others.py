@@ -46,13 +46,12 @@ def get_matchdays(token, competition_id):
 
     return result
 
-def get_achievement_reward(token, league_id, achievement_id):
-    """Get the reward and how often this was achieved by the user for a specific achievement in a league."""
+def get_achievements(token, league_id):
+    """The signed-in manager's achievement catalogue, including unearned awards."""
+    return get_json_with_token(f"{BASE_URL}/leagues/{league_id}/user/achievements", token)["it"]
 
+
+def get_achievement_detail(token, league_id, achievement_id):
+    """er is the single award, ac is a counter which may span several resets."""
     url = f"{BASE_URL}/leagues/{league_id}/user/achievements/{achievement_id}"
-    data = get_json_with_token(url, token)
-
-    amount = data["ac"]
-    reward = data["er"]
-
-    return amount, reward
+    return get_json_with_token(url, token)

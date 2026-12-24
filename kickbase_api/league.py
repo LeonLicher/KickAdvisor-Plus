@@ -2,36 +2,15 @@ from kickbase_api.config import BASE_URL, get_json_with_token, parse_api_datetim
 
 # All functions related to league data
 
-# Activity feed types we care about
-ACTIVITY_TRADE = 15
-ACTIVITY_LOGIN_BONUS = 22
-ACTIVITY_ACHIEVEMENT = 26
-
-# Number of activities we request; the API caps the feed, so we detect when we hit it
-ACTIVITY_FEED_MAX = 5000
-
 def get_league_id(token, league_name):
     """Get the league ID based on the league name."""
 
     league_infos = get_leagues_infos(token)
 
-    if not league_infos:
-        print("Warning: You are not part of any league.")
-        return None
-
-    # Try to find leagues matching the given name
-    selected_league = [league for league in league_infos if league["name"] == league_name]
-
-    # If no exact match found, fall back to the first available league
-    if not selected_league:
-        fallback_league = league_infos[0]
-        print(
-            f"Warning: No league found with name '{league_name}'. "
-            f"Falling back to the first available league: '{fallback_league['name']}'"
-        )
-        return fallback_league["id"]
-
-    return selected_league[0]["id"]
+    matches = [league for league in league_infos if not league_name or league["name"] == league_name]
+    if len(matches) != 1:
+        raise ValueError(f"Expected one matching league for {league_name!r}, found {len(matches)}")
+    return matches[0]["id"]
 
 def get_leagues_infos(token):
     """Get information about all leagues the user is part of."""
@@ -50,7 +29,7 @@ def get_leagues_infos(token):
     return result
 
 def get_league_overview(token, league_id):
-    """Get league metadata, including when the league last started//reset and its start budget.
+    """Get league metadata, including when the league last started/reset and its start budget.
 
     'dt' is the timestamp of the league creation or, if the league has been reset, of the
     most recent reset. Deriving it from the API keeps budget calculations correct after a
@@ -69,40 +48,65 @@ def get_league_overview(token, league_id):
         "competition_id": data.get("cpi"),
     }
 
-def get_league_activities(token, league_id, league_start_date):
-    """Get league activities such as trades, logins, and achievements since the league start date.
+def get_league_activities(token, league_id, start):
+    """Read the newest-first feed through the reset, including a boundary marker.
 
-    league_start_date may be a datetime or an ISO string; entries before it belong to a
-    previous season/reset and must not be counted.
+    The server can retain less than a season even with very large page sizes.
+    Ordinary transfers are retrieved independently from manager histories.
     """
+    seen = set()
+    offset = 0
+    while True:
+        url = f"{BASE_URL}/leagues/{league_id}/activitiesFeed?start={offset}&max=5000"
+        page = get_json_with_token(url, token)["af"]
+        if not page:
+            return
+        previous = len(seen)
+        for event in page:
+            if event["i"] in seen:
+                continue
+            seen.add(event["i"])
+            timestamp = parse_api_datetime(event["dt"])
+            if timestamp is None:
+                raise ValueError("Invalid activity date")
+            yield event
+            if timestamp < start:
+                return
+        if len(seen) == previous:
+            raise RuntimeError("Activity feed pagination stopped advancing")
+        offset += len(page)
 
-    url = f"{BASE_URL}/leagues/{league_id}/activitiesFeed?max={ACTIVITY_FEED_MAX}"
-    data = get_json_with_token(url, token)
 
-    all_activities = data.get("af", [])
-    if len(all_activities) >= ACTIVITY_FEED_MAX:
-        print(
-            f"Warning: activity feed returned {len(all_activities)} entries and may be truncated; "
-            "older trades could be missing from the budget calculation."
-        )
+def get_settled_day(token, league_id, manager_ids, competition_id, day):
+    """Fetch the settled lineups. The competition leaderboard only serves its latest day."""
+    ranking = get_json_with_token(f"{BASE_URL}/leagues/{league_id}/ranking?dayNumber={day}", token)
+    if int(ranking["day"]) != day:
+        raise ValueError(f"Unexpected ranking for matchday {day}")
+    standings = {str(user["i"]): user for user in ranking["us"]}
+    results = {}
+    for manager_id in manager_ids:
+        url = f"{BASE_URL}/leagues/{league_id}/users/{manager_id}/teamcenter?dayNumber={day}"
+        data = get_json_with_token(url, token)
+        team = standings.get(manager_id)
+        if team is None:
+            continue
+        lineup = data["lp"]
+        results[manager_id] = {
+            "points": team["mdp"],
+            "season_points": team["sp"],
+            "best": max((p["p"] for p in lineup if p.get("p") is not None), default=0),
+            "goals": sum(player.get("k", []).count(1) for player in lineup),
+            "players": [str(player["i"]) for player in lineup],
+        }
+    leaderboard = get_json_with_token(f"{BASE_URL}/competitions/{competition_id}/players", token)
+    mvp = None
+    if int(leaderboard["day"]) == day and leaderboard["it"]:
+        best = max(player["p"] for player in leaderboard["it"])
+        leaders = [str(p["pi"]) for p in leaderboard["it"] if p["p"] == best]
+        if len(leaders) == 1:
+            mvp = leaders[0]
+    return {"results": results, "mvp": mvp}
 
-    # Filter out entries from before the league start / last reset
-    start = parse_api_datetime(league_start_date)
-    filtered_activities = []
-    for entry in all_activities:
-        entry_date = parse_api_datetime(entry.get("dt"))
-        if entry_date is None or start is None or entry_date >= start:
-            filtered_activities.append(entry)
-
-    login = [entry for entry in filtered_activities if entry.get("t") == ACTIVITY_LOGIN_BONUS]
-    achievements = [entry for entry in filtered_activities if entry.get("t") == ACTIVITY_ACHIEVEMENT]
-    trading = [
-        {k: entry["data"].get(k) for k in ["byr", "slr", "pi", "pn", "tid", "trp"]}
-        for entry in filtered_activities
-        if entry.get("t") == ACTIVITY_TRADE
-    ]
-
-    return trading, login, achievements
 
 def get_league_players_on_market(token, league_id):
     """Get all players currently available on the market in the league."""

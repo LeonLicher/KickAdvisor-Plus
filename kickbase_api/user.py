@@ -20,15 +20,10 @@ def login(username, password):
 
     return token
 
-def get_username(token):
-    """Gets the username of the logged-in user."""
+def get_user_id(token):
+    """Identify the signed-in manager independently of display names."""
+    return get_json_with_token(f"{BASE_URL}/user/settings", token)["u"]["i"]
 
-    url = f"{BASE_URL}/user/settings"
-    data = get_json_with_token(url, token)
-
-    username = data["u"]["unm"]
-
-    return username
 
 def get_players_in_squad(token, league_id):
     """Gets the players in the user's squad for a given league."""

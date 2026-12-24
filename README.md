@@ -10,7 +10,7 @@
 <div align="justify">
   <ol>
     <li>
-      <strong>Manager Budget Calculation:</strong> Based on the activity log in each Kickbase league and the points-to-money reward for each matchday, the tool estimates each manager's current budget. Since there is no access to other players' login bonuses or achievements, your own are used for the estimation. While not perfect, this approach still provides a practical and reasonably accurate estimate.
+      <strong>Manager budgets:</strong> The report reconstructs each manager’s cash since the most recent reset and checks your result against Kickbase. Opponents’ projections use their public transfers, settled matchdays, and supported rewards, plus an explicit daily login assumption. The report flags gaps in the history.
     </li>
     <li>
       <strong>Market Value Prediction:</strong> Using selected features such as points, minutes played, current market value, recent value changes, and more, a machine learning model predicts market value changes for the following day. This is done for all players currently on the market as well as those in your squad.
@@ -33,9 +33,9 @@
       <strong>Set Your Variables:</strong> In the file <code>daily_predictions.py</code>, set the following variables:
       <ul>
 <li><code>competition_ids</code>: The league you are playing in (default: 1 = Bundesliga).</li>
-<li><code>league_name</code>: The exact name of your league (case-sensitive, include spaces, use UTF encoding for special symbols like emojis). If the name doesn't match any league in your account, the tool will default to your first league. If you belong to only one league, you can leave this empty.</li>
-       <li><code>start_budget</code>: Your league's starting budget (default: 50,000,000), used to calculate managers' budgets.</li>
-        <li><code>league_start_date</code>: Your league's starting date (default: 2025-08-08), used to calculate managers' budgets.</li>
+<li><code>league_name</code>: The exact name of your league (case-sensitive, include spaces, use UTF encoding for special symbols like emojis). The script stops unless exactly one league matches. If you belong to only one league, you can leave this empty.</li>
+       <li><code>start_budget</code>: Leave as <code>None</code> to use the opening cash from the league overview.</li>
+        <li><code>league_start_date</code>: Leave as <code>None</code> to follow the exact reset timestamp automatically. For a manual override include the UTC offset.</li>
       </ul>
     </li>
     <li>
@@ -43,6 +43,7 @@
       <ul>
         <li><code>KICK_USER</code>: Your Kickbase Username (usually your email)</li>
         <li><code>KICK_PASS</code>: Your Kickbase Password (handled securely)</li>
+        <li><code>BUDGET_HISTORY_KEY</code>: For multi-run history on GitHub Actions, generate a Fernet key locally with <code>python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"</code> after installing the requirements. Store the result as an Actions secret. Keep this key stable. Without it Actions uses only the available feed.</li>
         <li><code>EMAIL_USER</code>: Your Gmail Address (for sending and receiving emails)</li>
         <li><code>EMAIL_PASS</code>: Password for your Gmail account (usually an app password)
           <ul>
@@ -53,7 +54,7 @@
       </ul>
     </li>
     <li>
-      <strong>Test Your Setup:</strong> Go to the "Actions" tab in your fork. Click "Run Daily Predictions" and then "Run Workflow." It should take at most about 2 minutes. If everything works, the workflow will show a green check mark. You can then click on the workflow, select "run-daily-predictions," and click "Run daily_predictions.py." There, you should see the results and, if email is set up, you may also receive an email with the results. If the workflow shows a red cross, something went wrong. To check this, follow the same steps to view the results; you should find an error message indicating what went wrong. Most of the time, this is caused by wrong or missing variables and/or secrets. Once everything works, the tool will run automatically every day between approximately 22:30 and 23:30. The scheduled time can also be changed in the <code>actions.yml</code> file.
+      <strong>Test Your Setup:</strong> Go to the "Actions" tab in your fork. Click "Run Daily Predictions" and then "Run Workflow." It should take at most about 2 minutes. If everything works, the workflow will show a green check mark. You can then click on the workflow, select "run-daily-predictions," and click "Run daily_predictions.py." Select the budget-only option for a check without predictions or email. With email configured, detailed results go to your inbox on full runs. Budget-only runs keep the balances out of public logs. If the workflow shows a red cross, something went wrong. To check this, follow the same steps to view the results; you should find an error message indicating what went wrong. Most of the time, this is caused by wrong or missing variables and/or secrets. Once everything works, the tool will run automatically daily at 21:30 UTC, subject to GitHub scheduling delays. The scheduled time can also be changed in the <code>actions.yml</code> file.
     </li>
   </ol>
 </div>
@@ -61,6 +62,34 @@
 <div align="justify">
   <strong>Other Use Case Options:</strong> The tool can be used without the email notifier. Just leave out the secrets, and the results will still be displayed in the GitHub Action execution log. As described in the fourth step "Test Your Setup," you can also always execute the workflow manually and are not bound to the scheduled time. The tool can also be used locally without GitHub Actions: for this, you need to have Python installed along with the packages listed in <code>requirements.txt</code>. Create a <code>.env</code> file in the root folder with the same credentials you used in your secrets. You can then execute the main file <code>daily_predictions.py</code>. If you have any further questions or encounter issues, please use the "Issues" tab at the top of the repository or contact me via the email listed on my GitHub profile.
 </div>
+
+## Checking the budget
+
+Run `python daily_predictions.py --budgets-only` with `KICK_USER` and `KICK_PASS` in your environment or local `.env`. This skips model training, the player database and email. Use `python daily_predictions.py --achievements` to also print the API catalogue, individual reward amounts, descriptions and public award breakdown by manager. Both commands skip email. Run `python -m unittest discover -s tests` for offline regression tests.
+
+Both reset types start a new cash history at the exact league overview timestamp. The starting squad is already allocated. Its market value never gets subtracted from the opening cash. Cash equals opening cash plus sales minus purchases plus automatic sales, point payments, login credits and awards. The report separates these components.
+
+- **API** shows the signed-in manager’s actual cash. The log shows the independent reconstruction and the difference before using that balance. Each login and achievement event counts once, even when the lifetime achievement counter is larger.
+- **Projected** uses the manager’s paginated transfer history, forced sales in the feed, and public matchday results. The login assumption starts the next Berlin calendar day at €10,000, increases by €10,000 a day and caps at €100,000. It assumes no missed days. An actual credit on reset day counts for the signed-in manager.
+- **Partial** indicates a known gap. See Notes. Missing items never get filled using another manager’s balance or points.
+
+The rules target this Bundesliga Classic league with cash rewards enabled. Matchday results in the feed trigger €1,000 per positive point. Retained points from a soft reset are never paid again. Award amounts come from Kickbase. Public results determine matchday wins, point thresholds, individual scoring tiers, a unique MVP or goals leader, transfer milestones and qualifying market profits. These are rule-based projections. Private award histories, one-time awards, account eligibility, payout delays and admin adjustments can still cause differences. The 33% borrowing columns are separate from cash and do not account for outstanding bids.
+
+### Achievement and validation history
+
+The league's `user/achievements` endpoint lists the signed-in manager's awards. The detail endpoint returns the reward per occurrence (`er`), its condition (`d`) and repeatability (`isrp`). The script refreshes details when the summary changes and after each reset. Rules are implemented explicitly. An entry in the catalogue alone cannot establish that an opponent earned it.
+
+Ordinary and forced market sales use the same profit calculation. A purchase from the market followed by a sale to the market can trigger the 3, 5, 10 and 25 million profit tiers together. For example, 5 million profit earns the bronze and silver rewards. Allocations and manager-to-manager deals do not qualify. A forced sale only contributes its sale price once. The profit bonus on a forced sale remains an inference until confirmed by an eligible event in the signed-in account.
+
+The tool reconstructs squad membership at 22:00 Berlin time from current squads and dated transactions. This is the nominal valuation time. When the pre-bonus cash balance is positive, a qualifying squad value is recorded. Missing prices and uncertain eligibility are flagged. The **Possible extra** column sums identified, unresolved award candidates excluded from cash. It is not a bound on all possible errors.
+
+The history file contains separate periods by league, account and reset timestamp. Old cash never carries forward. The script keeps inferred achievements separate from confirmed feed events. It remembers prior qualifications for one-time awards, including the first million in market profit. A soft reset preserves these. Kickbase gives conflicting guidance on silver and higher squad-value awards after hard resets, so a new qualification after a hard reset is treated as uncertain in an existing league. Prior private awards cannot be reconstructed from current balances.
+
+Each run compares the same public projection used for opponents with both the actual account balance and a replay using private reward events. The validation log records login differences, award differences, missing or unexpected awards and any remaining unexplained amount. Identical reruns on a Berlin calendar day do not duplicate checks.
+
+Kickbase retains about a month of feed events in this league. The tool saves a history with separate reset periods under the ignored `.budget-history/` directory. Run regularly from the same directory to retain overlapping history. Local history is plain JSON unless a key is set. Only encrypted history is cached on Actions. A lost cache or a first run too long after a reset can leave gaps. Workflow logs in public repositories can be read by others.
+
+See [Kickbase reset rules](https://help.kickbase.com/help/winterreset), [achievement rules](https://help.kickbase.com/help/welche-erfolge-kann-ich-in-der-app-erhalten) and [community notes on the v4 feed and transfers](https://github.com/azarucha/Kaderplaner/blob/main/docs/kickbase-api-notes.md).
 
 <h2 align="center">Future Work & Ideas</h2>
 <ul>

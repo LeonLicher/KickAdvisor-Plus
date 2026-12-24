@@ -1,32 +1,13 @@
-from features.predictions.predictions import live_data_predictions, join_current_market, join_current_squad
-from features.predictions.preprocessing import preprocess_player_data, split_data
-from features.predictions.modeling import train_model, evaluate_model
 from kickbase_api.league import get_league_id
 from kickbase_api.user import login
-from features.notifier import send_mail
-from features.predictions.data_handler import (
-    create_player_data_table,
-    check_if_data_reload_needed,
-    save_player_data_to_db,
-    load_player_data_from_db,
-)
 from features.budgets import calc_manager_budgets
-from IPython.display import display
 from dotenv import load_dotenv
-import os, pandas as pd
-# import logging
+import os
+import sys
+import pandas as pd
 
 # Load environment variables from .env file
 load_dotenv()
-
-# Configure logging
-# logging.basicConfig(
-#     level=logging.INFO,
-#     format='%(levelname)s:%(name)s:%(message)s',
-#     handlers=[
-#         logging.StreamHandler()
-#     ]
-# ) 
 
 # ----------------- Notes & TODOs -----------------
 
@@ -34,9 +15,6 @@ load_dotenv()
 # TODO Add prediction of 3, 7 days, to give more context
 # TODO Based upon the overpay of the other users, calculate a max price to pay for a player
 # TODO Add features like starting 11 probability, injuries, ...
-# TODO Budget estimate is still ~0.3% off (own budget is synced exactly, others are estimates).
-#      Remaining gap is likely login/achievement bonuses of other managers, which the activity
-#      feed only exposes for ourselves.
 
 # ----------------- SYSTEM PARAMETERS -----------------
 # Should be left unchanged unless you know what you're doing
@@ -87,10 +65,28 @@ print("\nLogged in to Kickbase.")
 # Get league ID
 league_id = get_league_id(token, league_name)
 
-# Calculate (estimated) budgets of all managers in the league
-manager_budgets_df = calc_manager_budgets(token, league_id, league_start_date, start_budget)
+# Reconcile the signed-in account before training or sending mail.
+show_achievements = "--achievements" in sys.argv
+manager_budgets_df = calc_manager_budgets(
+    token, league_id, league_start_date, start_budget, show_achievements=show_achievements
+)
 print("\n=== Manager Budgets ===")
-display(manager_budgets_df)
+print(manager_budgets_df.to_string(index=False))
+print("Projected rows assume daily logins. Possible extra lists unresolved award amounts excluded from cash. Other gaps may remain.")
+if show_achievements or "--budgets-only" in sys.argv:
+    sys.exit(0)
+
+from IPython.display import display
+from features.predictions.predictions import live_data_predictions, join_current_market, join_current_squad
+from features.predictions.preprocessing import preprocess_player_data, split_data
+from features.predictions.modeling import train_model, evaluate_model
+from features.notifier import send_mail
+from features.predictions.data_handler import (
+    create_player_data_table,
+    check_if_data_reload_needed,
+    save_player_data_to_db,
+    load_player_data_from_db,
+)
 
 # Data handling
 create_player_data_table()

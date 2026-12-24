@@ -56,7 +56,7 @@ def send_mail(budget_df, market_df, squad_df, email):
         <p style="font-size: 14px; color: #333;">Greetings!</p>
 
         <h3 style="color: #2c3e50; margin-top: 30px;">Manager Budgets</h3>
-        <p style="font-size: 14px; color: #333;">Here are the current budgets of all managers in your league:</p>
+        <p style="font-size: 14px; color: #333;">API is your actual balance. Projections assume daily logins and include awards supported by public results. Possible extra shows unresolved awards excluded from the projection. Private awards may be missing. Partial rows have additional gaps listed in Notes.</p>
         {style_df(budget_df)}
 
         <h3 style="color: #2c3e50; margin-top: 30px;">Current Market Predictions</h3>
