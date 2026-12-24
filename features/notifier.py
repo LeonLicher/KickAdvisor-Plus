@@ -133,7 +133,7 @@ p {{font-size:13px;margin:5px 0 12px;color:#526779}}
 <body style="margin:0;padding:0;background:#ffffff">
 <div style="max-width:800px;margin:0 auto;padding:16px 10px">
 <div style="border-top:4px solid #058366;padding:14px 0 0">
-<div style="font-size:12px;font-weight:bold;letter-spacing:1px;color:#047456">KICKADVISOR &nbsp; / &nbsp; {escape(today)}</div>
+<div style="font-size:12px;font-weight:bold;letter-spacing:1px;color:#047456">KICKADVISOR PLUS &nbsp; / &nbsp; {escape(today)}</div>
 <h1 style="font-size:23px;margin:6px 0 0;letter-spacing:-.6px">Manager budgets</h1>
 <p>Ranked by total wealth &middot; All amounts in €</p>
 </div>
@@ -147,7 +147,8 @@ p {{font-size:13px;margin:5px 0 12px;color:#526779}}
 <h2>Budget details &middot; Debug</h2>
 <p>API is your actual balance. Projections assume daily logins. Partial rows have gaps listed below the manager’s name. Possible extra shows unresolved awards excluded from the budget.</p>
 {_budget_table(managers, debug=True)}
-<p style="text-align:center;margin:24px 0 4px"><a style="color:#526779" href="https://github.com/LennardFe/Kickbase-Trading-Advisor">Kickbase Trading Advisor</a></p>
+<p style="text-align:center;margin:24px 0 4px"><a style="color:#526779" href="https://github.com/LeonLicher/KickAdvisor-Plus">KickAdvisor Plus</a>
+&middot; Based on <a style="color:#526779" href="https://github.com/LennardFe/Kickbase-Trading-Advisor">LennardFe’s original</a></p>
 </div></body></html>"""
 
 
@@ -164,7 +165,7 @@ def send_mail(budget_df, market_df, squad_df, email):
     msg["Subject"] = f"Kickbase: {today}"
     msg["From"] = sender
     msg["To"] = email
-    msg.set_content("Open the HTML version to view your Kickbase report.")
+    msg.set_content("Open the HTML version to view your KickAdvisor Plus report.")
     msg.add_alternative(render_report(budget_df, market_df, squad_df, today), subtype="html")
 
     with smtplib.SMTP("smtp.gmail.com", 587) as smtp:

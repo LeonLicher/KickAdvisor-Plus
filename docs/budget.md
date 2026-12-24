@@ -1,8 +1,8 @@
-[← Zurück zu KickAdvisor](../README.md)
+[← Zurück zu KickAdvisor Plus](../README.md)
 
 # So liest du den Budgetbericht
 
-**Budget** ist der Kontostand. **Total Wealth** ist die Summe aus Kontostand und Kaderwert. Bei **Available Budget** addiert KickAdvisor zum Kontostand 33 % dieses Gesamtvermögens, abgerundet auf ganze Euro. **Max Negative** zeigt die entsprechende Untergrenze als negativen Betrag.
+**Budget** ist der Kontostand. **Total Wealth** ist die Summe aus Kontostand und Kaderwert. Bei **Available Budget** addiert KickAdvisor Plus zum Kontostand 33 % dieses Gesamtvermögens, abgerundet auf ganze Euro. **Max Negative** zeigt die entsprechende Untergrenze als negativen Betrag.
 
 Beispiel aus der [Vorschau](report-demo.png) für „Du“:
 
@@ -44,7 +44,14 @@ Die Tabelle **Budget details · Debug** steht unter den Markt- und Kaderprognose
 
 Bei einem [Soft oder Hard Reset](https://help.kickbase.com/help/winterreset) beginnt die Geldrechnung am Zeitstempel der Ligaübersicht. Der zugeloste Kader kostet kein zusätzliches Startgeld. Für die Spieltagsprämie zählt das Abrechnungsereignis im Feed. Dadurch kann ein vor dem Reset angepfiffener Spieltag noch im neuen Budget landen, wenn er erst danach abgerechnet wird.
 
-Falls die Ligaübersicht falsche Daten liefert, lassen sich `start_budget` in Euro und `league_start_date` als ISO-Zeitstempel inklusive Zeitzone in [daily_predictions.py](../daily_predictions.py) überschreiben. Für die automatische Erkennung setzt du beide wieder auf `None`.
+Falls die Ligaübersicht falsche Daten liefert, ändere in [daily_predictions.py](../daily_predictions.py) nur den betroffenen Wert. Das folgende Beispiel zeigt einen Reset am 23. Dezember um 10 Uhr deutscher Zeit mit 50 Mio. € Startgeld.
+
+```python
+league_start_date = "2026-12-23T10:00:00+01:00"
+start_budget = 50_000_000
+```
+
+Gib die genaue Uhrzeit mit Zeitzone an. In Deutschland gilt im Winter `+01:00`, im Sommer `+02:00`. Zum Startgeld zählt nur das Bargeld. Ein manuell gesetzter Wert hat auch beim nächsten Reset Vorrang. Setze ihn wieder auf `None`, sobald die Ligaübersicht stimmt.
 
 ## Wie Erfolge zählen
 

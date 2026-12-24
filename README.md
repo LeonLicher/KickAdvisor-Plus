@@ -1,6 +1,6 @@
-# KickAdvisor für Kickbase
+# KickAdvisor Plus
 
-**Wer kann dich noch überbieten?** KickAdvisor schätzt den finanziellen Spielraum deiner Mitmanager. Dazu bekommst du jeden Abend die Marktwertprognosen für deinen Kader und die interessantesten Spieler auf dem Transfermarkt. Alles in einer E-Mail, optimiert fürs Handy.
+**Wer kann dich in Kickbase noch überbieten?** KickAdvisor Plus schätzt den finanziellen Spielraum deiner Mitmanager. Dazu bekommst du jeden Abend die Marktwertprognosen für deinen Kader und die interessantesten Spieler auf dem Transfermarkt. Alles in einer E-Mail, optimiert fürs Handy.
 
 [**Lokal ausprobieren**](#lokal-ausprobieren) · [**Tägliche E-Mail einrichten**](#tägliche-e-mail-einrichten) · [**Budgetrechnung verstehen**](docs/budget.md)
 
@@ -16,15 +16,21 @@ Die Marktwertprognose und der tägliche Versand stammen aus dem Original. Bei de
 
 | In deiner Liga | So rechnet dieser Fork |
 | --- | --- |
-| Ihr setzt im Winter nur Geld und Kader zurück. | KickAdvisor liest Startbudget und Reset-Zeitpunkt aus der Liga. Alte Punkte bleiben in der Tabelle, ohne ein zweites Mal Geld zu bringen. |
+| Ihr setzt im Winter nur Geld und Kader zurück. | KickAdvisor Plus liest Startbudget und Reset-Zeitpunkt aus der Liga. Alte Punkte bleiben in der Tabelle, ohne ein zweites Mal Geld zu bringen. |
 | Ein Spieler wird automatisch verkauft. | Der Bericht erfasst den Verkaufserlös aus dem Liga-Feed und prüft, ob der Verkauf schon im Transferverlauf steht. |
 | Jemand macht 5 Mio. € Gewinn. | Bei einem qualifizierten Marktgeschäft zählt der Bericht Bronze und Silber zusammen. In unserer Liga ergibt das **750.000 €** Prämie. |
-| Ein Transfer verschwindet aus dem Feed. | KickAdvisor liest die Transferhistorie jedes Managers seitenweise aus und speichert flüchtige Ereignisse wie Zwangsverkäufe separat. |
+| Ein Transfer verschwindet aus dem Feed. | KickAdvisor Plus liest die Transferhistorie jedes Managers seitenweise aus und speichert flüchtige Ereignisse wie Zwangsverkäufe separat. |
 | Eine Zahl sieht falsch aus. | Die zweite Budgettabelle schlüsselt Transfers, Prämien und offene Fragen auf. Für dein Konto prüft das Tool zusätzlich, wie weit die öffentliche Schätzung vom echten Kontostand abweicht. |
 
 **Wie genau ist das?** Dein eigener Kontostand kommt direkt von Kickbase. Die anderen Budgets sind Schätzungen mit angenommenen täglichen Logins. Private Prämien, fehlende historische Daten und Admin-Eingriffe können Abweichungen verursachen. [So liest du die Zahlen und Hinweise](docs/budget.md).
 
 **Was bedeutet „Forecast“?** Das Modell prognostiziert die nächste Marktwertänderung in Euro. Auf dem Transfermarkt erscheinen Spieler mit mehr als 5.000 € erwartetem Plus. Im eigenen Kader siehst du auch mögliche Verluste.
+
+## Muss ich einen Reset eintragen?
+
+**Nein.** Euer Admin setzt die Liga wie gewohnt in Kickbase zurück. Beim nächsten Lauf liest KickAdvisor Plus den neuen Zeitpunkt und das Startbudget automatisch aus der Ligaübersicht. Das gilt für den Soft Reset im Winter und den Hard Reset zum Saisonwechsel. Ihr müsst im Tool keinen Reset-Typ auswählen.
+
+Lasst in [daily_predictions.py](daily_predictions.py) `league_start_date` und `start_budget` auf `None`. Mit `python daily_predictions.py --budgets-only` seht ihr lokal gleich zu Beginn, ab wann und mit welchem Betrag die Rechnung startet. [So korrigiert ihr falsche API-Werte](docs/budget.md#was-nach-dem-reset-passiert).
 
 ## Lokal ausprobieren
 
@@ -33,8 +39,8 @@ Du brauchst Python 3.11, ein Kickbase-Konto und eine Liga. Die Budgetregeln sind
 1. Klone den Fork und installiere die Abhängigkeiten, am besten in einer virtuellen Umgebung.
 
    ```bash
-   git clone https://github.com/LeonLicher/Kickbase-Trading-Advisor.git
-   cd Kickbase-Trading-Advisor
+   git clone https://github.com/LeonLicher/KickAdvisor-Plus.git
+   cd KickAdvisor-Plus
    python -m pip install -r requirements.txt
    ```
 
@@ -66,7 +72,7 @@ Der [Workflow](.github/workflows/actions.yml) läuft über GitHub Actions. Dein 
 > [!IMPORTANT]
 > In öffentlichen Repositories sind die Actions-Logs öffentlich. Bei einem vollständigen Lauf **ohne** `EMAIL_USER` landen die Tabellen im Log. Richte Gmail vor dem Aktivieren des Zeitplans ein oder nutze den lokalen Modus. Der manuelle Budgetcheck unterdrückt die Tabellenausgabe auf GitHub.
 
-1. [Erstelle deinen Fork](https://github.com/LeonLicher/Kickbase-Trading-Advisor/fork) und passe `league_name` wie oben an. Bei genau einer Liga kannst du den Namen leer lassen, damit er nicht im öffentlichen Code steht.
+1. [Erstelle deinen Fork](https://github.com/LeonLicher/KickAdvisor-Plus/fork) und passe `league_name` wie oben an. Bei genau einer Liga kannst du den Namen leer lassen, damit er nicht im öffentlichen Code steht.
 2. Öffne in **deinem Fork** unter **Settings → Secrets and variables → Actions** die Option **New repository secret**. Hinterlege die folgenden Werte einzeln.
 
    | Secret | Inhalt |
