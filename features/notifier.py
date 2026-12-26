@@ -3,9 +3,12 @@
 from datetime import datetime, timedelta
 from email.message import EmailMessage
 from html import escape
+import hmac
 import os
 import re
+import secrets
 import smtplib
+import time
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -99,9 +102,42 @@ def _predictions(frame, *, market=False):
     return f'{TABLE}{header}<tbody>{"".join(rows) or EMPTY}</tbody></table>'
 
 
-def render_report(budget_df, market_df, squad_df, today):
+def _workflow_url():
+    # GitHub sets this to the repository running the job, including forks.
+    repository = os.getenv("GITHUB_REPOSITORY", "")
+    if re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", repository):
+        return f"https://github.com/{repository}/actions/workflows/actions.yml"
+    return None
+
+
+def _refresh_url():
+    origin = os.getenv("REPORT_TRIGGER_URL", "").rstrip("/")
+    key = os.getenv("REPORT_TRIGGER_KEY", "")
+    if len(key) < 32 or not re.fullmatch(r"https://[a-zA-Z0-9.-]+", origin):
+        return None
+    expires = int(time.time()) + 48 * 3600
+    payload = f"{expires}.{secrets.token_hex(16)}"
+    signature = hmac.digest(key.encode(), payload.encode(), "sha256").hex()
+    # The browser posts the fragment separately, keeping it out of HTTP request URLs.
+    return f"{origin}/#{payload}.{signature}"
+
+
+def render_report(budget_df, market_df, squad_df, today, *, workflow_url=None, refresh_url=None):
     """Build the report separately from SMTP so it can be previewed offline."""
     managers = budget_df.sort_values("Total Wealth", ascending=False, kind="stable").to_dict("records")
+    refresh = ""
+    if refresh_url:
+        refresh = f"""
+<div style="margin:14px 0 20px">
+<a href="{escape(refresh_url)}" style="display:inline-block;background:#047456;color:#ffffff;padding:13px 18px;border-radius:6px;font-weight:bold;text-decoration:none">Email me a fresh report</a>
+<p>Starts immediately. This private link works once within 48 hours.</p>
+</div>"""
+    elif workflow_url:
+        refresh = f"""
+<div style="margin:14px 0 20px">
+<a href="{escape(workflow_url)}" style="display:inline-block;background:#047456;color:#ffffff;padding:13px 18px;border-radius:6px;font-weight:bold;text-decoration:none">Open report workflow</a>
+<p>For a fresh email, select <b>Run workflow</b> on GitHub and confirm with the default settings.</p>
+</div>"""
     return f"""<!doctype html>
 <html lang="en"><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -134,6 +170,7 @@ p {{font-size:13px;margin:5px 0 12px;color:#526779}}
 <div style="max-width:800px;margin:0 auto;padding:16px 10px">
 <div style="border-top:4px solid #058366;padding:14px 0 0">
 <div style="font-size:12px;font-weight:bold;letter-spacing:1px;color:#047456">KICKADVISOR PLUS &nbsp; / &nbsp; {escape(today)}</div>
+{refresh}
 <h1 style="font-size:23px;margin:6px 0 0;letter-spacing:-.6px">Manager budgets</h1>
 <p>Ranked by total wealth &middot; All amounts in €</p>
 </div>
@@ -165,8 +202,17 @@ def send_mail(budget_df, market_df, squad_df, email):
     msg["Subject"] = f"Kickbase: {today}"
     msg["From"] = sender
     msg["To"] = email
-    msg.set_content("Open the HTML version to view your KickAdvisor Plus report.")
-    msg.add_alternative(render_report(budget_df, market_df, squad_df, today), subtype="html")
+    workflow_url = _workflow_url()
+    refresh_url = _refresh_url()
+    text = "Open the HTML version to view your KickAdvisor Plus report."
+    if refresh_url:
+        text += f"\n\nEmail me a fresh report (private, single use, valid for 48 hours)\n{refresh_url}"
+    elif workflow_url:
+        text += f"\n\nFor a fresh email, select Run workflow and confirm with the default settings.\n{workflow_url}"
+    msg.set_content(text)
+    html = render_report(budget_df, market_df, squad_df, today,
+                         workflow_url=workflow_url, refresh_url=refresh_url)
+    msg.add_alternative(html, subtype="html")
 
     with smtplib.SMTP("smtp.gmail.com", 587) as smtp:
         smtp.starttls()

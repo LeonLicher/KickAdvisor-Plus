@@ -41,6 +41,8 @@ jobs:
           BUDGETS_ONLY: ${{ inputs.budgets_only }}
           EMAIL_USER: ${{ secrets.EMAIL_USER }}
           EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          REPORT_TRIGGER_URL: ${{ vars.REPORT_TRIGGER_URL }}
+          REPORT_TRIGGER_KEY: ${{ secrets.REPORT_TRIGGER_KEY }}
           BUDGET_HISTORY_KEY: ${{ secrets.BUDGET_HISTORY_KEY }}
           KICK_USER: ${{ secrets.KICK_USER }}
           KICK_PASS: ${{ secrets.KICK_PASS }}

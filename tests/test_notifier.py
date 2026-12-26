@@ -1,4 +1,6 @@
+import hmac
 import os
+import re
 import unittest
 from unittest.mock import patch
 
@@ -52,10 +54,12 @@ class ReportTests(unittest.TestCase):
         html = render_report(self.budgets, pd.DataFrame(), pd.DataFrame(), "25-12-2026")
         self.assertEqual(html.count("No entries today."), 2)
         full = render_report(pd.concat([self.budgets] * 5), pd.concat([self.market] * 40),
-                             pd.concat([self.squad] * 25), "25-12-2026")
+                             pd.concat([self.squad] * 25), "25-12-2026",
+                             refresh_url="https://example.netlify.app/#" + "a" * 108)
         self.assertLess(len(full.encode("utf-8")), 100_000)
 
-    @patch.dict(os.environ, {"EMAIL_USER": "sender@example.org", "EMAIL_PASS": "dummy"})
+    @patch.dict(os.environ, {"EMAIL_USER": "sender@example.org", "EMAIL_PASS": "dummy",
+                             "GITHUB_REPOSITORY": "example/my-fork", "REPORT_TRIGGER_KEY": ""})
     @patch("features.notifier.smtplib.SMTP")
     def test_mail_contains_responsive_html(self, smtp):
         send_mail(self.budgets, self.market, self.squad, "recipient@example.org")
@@ -68,3 +72,41 @@ class ReportTests(unittest.TestCase):
         self.assertIn("table-layout:fixed", html)
         self.assertIn("53.010.000", html)
         self.assertNotIn("overflow-x", html)
+        url = "https://github.com/example/my-fork/actions/workflows/actions.yml"
+        self.assertIn(f'href="{url}"', html)
+        self.assertLess(html.index(url), html.index("Manager budgets"))
+        self.assertIn("Run workflow", html)
+        self.assertIn(url, message.get_body(preferencelist=("plain",)).get_content())
+
+    @patch.dict(os.environ, {"EMAIL_USER": "sender@example.org", "EMAIL_PASS": "dummy",
+                             "REPORT_TRIGGER_KEY": "k" * 64, "REPORT_TRIGGER_URL": "https://example.netlify.app/",
+                             "GITHUB_REPOSITORY": "example/my-fork"})
+    @patch("features.notifier.smtplib.SMTP")
+    def test_one_click_mail_uses_same_signed_link_in_both_parts(self, smtp):
+        with patch("features.notifier.time.time", return_value=1800000000):
+            send_mail(self.budgets, self.market, self.squad, "recipient@example.org")
+        message = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
+        html = message.get_body(preferencelist=("html",)).get_content()
+        self.assertIn("Email me a fresh report", html)
+        self.assertNotIn("Run workflow", html)
+        self.assertNotIn("k" * 64, html)
+        url = re.search(r'href="(https://example\.netlify\.app/#[^"]+)"', html)[1]
+        self.assertIn(url, message.get_body(preferencelist=("plain",)).get_content())
+        payload, signature = url.split("#")[1].rsplit(".", 1)
+        self.assertRegex(payload, r"^1800172800\.[0-9a-f]{32}$")
+        self.assertEqual(signature, hmac.digest(b"k" * 64, payload.encode(), "sha256").hex())
+
+    @patch.dict(os.environ, {"EMAIL_USER": "sender@example.org", "EMAIL_PASS": "dummy",
+                             "REPORT_TRIGGER_KEY": ""})
+    @patch("features.notifier.smtplib.SMTP")
+    def test_mail_omits_workflow_without_valid_repository(self, smtp):
+        os.environ.pop("GITHUB_REPOSITORY", None)
+        for repository in (None, 'example/fork" onclick="bad'):
+            with self.subTest(repository=repository):
+                if repository:
+                    os.environ["GITHUB_REPOSITORY"] = repository
+                send_mail(self.budgets, self.market, self.squad, "recipient@example.org")
+                message = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
+                for part in message.iter_parts():
+                    self.assertNotIn("/actions/workflows/", part.get_content())
+                    self.assertNotIn("Run workflow", part.get_content())

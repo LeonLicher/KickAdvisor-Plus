@@ -90,6 +90,21 @@ Der [Workflow](.github/workflows/actions.yml) läuft über GitHub Actions. Dein 
 
 3. Aktiviere unter **Actions → Run Daily Predictions** den Workflow. Wähle **Run workflow** und für den ersten Test die Option **Check budgets and update history without predictions or email**. Für eine vollständige Testmail lässt du das Kästchen anschließend leer.
 
+### Neuen Bericht aus der E-Mail anfordern
+
+Mit **Email me a fresh report** startest du direkt einen vollständigen Lauf. Der Browser zeigt an, ob GitHub die Anfrage angenommen hat. Der Bericht geht an die hinterlegte Adresse. Der Zeitplan bleibt unverändert.
+
+Der private Link gilt einmalig für 48 Stunden. Wer die Mail erhält, kann ihn verwenden. Auch ein Linkscanner mit JavaScript kann einen Lauf starten. Deshalb sind maximal drei Anfragen pro Stunde möglich. Bei einer unklaren Fehlermeldung prüfe zuerst den Lauf unter **Actions**. Ein bereits eingelöster Link bleibt auch bei einem Verbindungsabbruch gesperrt.
+
+**Einrichtung für deinen Fork**
+
+1. Erstelle ein eigenes Netlify-Projekt für [trigger](trigger) und einen [feingranularen GitHub-Token](https://github.com/settings/personal-access-tokens/new?name=KickAdvisor+report+trigger&actions=write) mit **Actions → Read and write** nur für deinen Fork. Der Workflow läuft auf `main`.
+2. Erzeuge für `REPORT_TRIGGER_KEY` einen eigenen zufälligen Schlüssel mit `python -c "import secrets; print(secrets.token_hex(32))"`. Hinterlege ihn als GitHub Actions Secret und als Netlify-Secret mit demselben Namen. Setze in Netlify außerdem `REPORT_REPOSITORY` auf `Benutzername/Repository` und `REPORT_GITHUB_TOKEN` als Secret auf den Token. Die Netlify-Funktion benötigt alle drei Werte in der Produktionsumgebung.
+3. Führe im Ordner [trigger](trigger) mit Node.js und der Netlify CLI nacheinander `npm ci`, `npm test`, `netlify link` und `netlify deploy --prod --no-build` aus. Bei Änderungen am Token oder am Funktionscode erneut deployen.
+4. Setze die GitHub Actions **Variable** `REPORT_TRIGGER_URL` auf die HTTPS-Adresse deines Netlify-Projekts ohne Pfad. Starte den Workflow einmal manuell, um die erste Mail mit dem Button zu erhalten.
+
+Ohne diese Einrichtung öffnet **Open report workflow** in den von GitHub verschickten Berichten den Workflow des Forks. Wähle dort **Run workflow**, lass den Budgetcheck deaktiviert und bestätige mit **Run workflow**.
+
 Bleibt die Mail nach längerer Zeit aus? GitHub [pausiert Zeitpläne in öffentlichen Repositories nach 60 Tagen ohne Repository-Aktivität](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows). Du kannst den Workflow im selben Menü wieder aktivieren.
 
 ## Herkunft und Mitarbeit
