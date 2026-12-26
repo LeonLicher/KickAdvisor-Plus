@@ -53,10 +53,24 @@ class ReportTests(unittest.TestCase):
     def test_empty_predictions_and_gmail_size(self):
         html = render_report(self.budgets, pd.DataFrame(), pd.DataFrame(), "25-12-2026")
         self.assertEqual(html.count("No entries today."), 2)
+        self.assertNotIn("Squad value change", html)
         full = render_report(pd.concat([self.budgets] * 5), pd.concat([self.market] * 40),
                              pd.concat([self.squad] * 25), "25-12-2026",
                              refresh_url="https://example.netlify.app/#" + "a" * 108)
         self.assertLess(len(full.encode("utf-8")), 100_000)
+
+    def test_squad_net_change_and_missing_prices(self):
+        for changes, expected in [
+            ([120_000, -15_000, 0], "Squad value change (1d) · +105.000 €"),
+            ([15_000, -15_000], "Squad value change (1d) · 0 €"),
+            ([-15_000, None], "Partial change (1d) · -15.000 € · 1 of 2 players"),
+            ([None], "Squad value change (1d) unavailable"),
+        ]:
+            with self.subTest(changes=changes):
+                squad = pd.concat([self.squad] * len(changes)).assign(mv_change_yesterday=changes)
+                html = render_report(self.budgets, self.market, squad, "25-12-2026")
+                summary = html.split("<h2>Your squad</h2>")[1].split("<table")[0]
+                self.assertIn(expected, summary)
 
     @patch.dict(os.environ, {"EMAIL_USER": "sender@example.org", "EMAIL_PASS": "dummy",
                              "GITHUB_REPOSITORY": "example/my-fork", "REPORT_TRIGGER_KEY": ""})
@@ -71,6 +85,8 @@ class ReportTests(unittest.TestCase):
         self.assertIn('name="viewport"', html)
         self.assertIn("table-layout:fixed", html)
         self.assertIn("53.010.000", html)
+        for part in message.iter_parts():
+            self.assertIn("Squad value change (1d) · -15.000 €", part.get_content())
         self.assertNotIn("overflow-x", html)
         url = "https://github.com/example/my-fork/actions/workflows/actions.yml"
         self.assertIn(f'href="{url}"', html)

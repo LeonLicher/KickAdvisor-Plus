@@ -26,6 +26,8 @@ Die Marktwertprognose und der tägliche Versand stammen aus dem Original. Bei de
 
 **Was bedeutet „Forecast“?** Das Modell prognostiziert die nächste Marktwertänderung in Euro. Auf dem Transfermarkt erscheinen Spieler mit mehr als 5.000 € erwartetem Plus. Im eigenen Kader siehst du auch mögliche Verluste.
 
+**Wie stark wächst mein aktueller Kader?** Unter **Your squad** zeigt **Squad value change (1d)** die Summe der letzten täglichen Marktwertänderungen aller Spieler, die du jetzt im Kader hast. Auch bei frischen Käufen zählt die volle Tagesänderung. Wertverluste werden abgezogen. Kaufpreise und Verkaufserlöse spielen dabei keine Rolle. Fehlen einzelne Marktwerte, zeigt **Partial change** die Teilsumme und die Anzahl der berücksichtigten Spieler.
+
 ## Muss ich einen Reset eintragen?
 
 **Nein.** Euer Admin setzt die Liga wie gewohnt in Kickbase zurück. Beim nächsten Lauf liest KickAdvisor Plus den neuen Zeitpunkt und das Startbudget automatisch aus der Ligaübersicht. Das gilt für den Soft Reset im Winter und den Hard Reset zum Saisonwechsel. Ihr müsst im Tool keinen Reset-Typ auswählen.

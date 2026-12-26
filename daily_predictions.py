@@ -114,7 +114,7 @@ print("\n=== Market Recommendations ===")
 display(market_recommendations_df)
 
 # Join with current players on the team
-squad_recommendations_df = join_current_squad(token, league_id, live_predictions_df)
+squad_recommendations_df = join_current_squad(token, league_id, live_predictions_df, player_df)
 print("\n=== Squad Recommendations ===")
 display(squad_recommendations_df)
 

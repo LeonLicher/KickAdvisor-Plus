@@ -33,35 +33,36 @@ def live_data_predictions(today_df, model, features):
     return today_df_results
 
 
-def join_current_squad(token, league_id, today_df_results):
-    squad_players = get_players_in_squad(token, league_id)
-
-    squad_df = pd.DataFrame(squad_players["it"])
-    
-    # Sort squad_df by the merge key "i" before merging
-    squad_df = squad_df.sort_values("i")
-
-    # Join squad_df ("i") with today_df ("player_id")
-    squad_df = (
-        pd.merge(today_df_results, squad_df, left_on="player_id", right_on="i")
-        .drop(columns=["i"])
+def join_current_squad(token, league_id, today_df_results, player_df):
+    """Price today's roster at both updates, regardless of purchase date or forecast availability."""
+    players = get_players_in_squad(token, league_id)["it"]
+    squad = pd.DataFrame(players, columns=["i", "ln", "mv", "prob"]).rename(
+        columns={"i": "player_id", "mv": "live_mv", "prob": "s_11_prob"}
     )
+    squad["player_id"] = squad["player_id"].astype(str)
+    squad = squad.drop_duplicates("player_id").set_index("player_id")
 
-    # Rename prob to s_11_prob for better understanding
-    if "prob" not in squad_df.columns:
-        squad_df["prob"] = np.nan  # Placeholder for non-pro users
-    squad_df = squad_df.rename(columns={"prob": "s_11_prob"})
+    # The unfiltered history includes players without a prediction and future
+    # match dates without a price. Compare the same two dates for every player.
+    prices = player_df.loc[player_df["mv"] > 0, ["player_id", "last_name", "team_name", "date", "mv"]].copy()
+    prices["player_id"] = prices["player_id"].astype(str)
+    prices = prices[prices["player_id"].isin(squad.index)].copy()
+    prices["date"] = pd.to_datetime(prices["date"])
+    latest = prices["date"].max()
+    prices = prices.drop_duplicates(["player_id", "date"]).set_index("player_id")
+    current = prices[prices["date"] == latest]
+    previous = prices[prices["date"] == latest - pd.Timedelta(days=1)]
+    squad = squad.join(current[["last_name", "team_name", "mv"]])
+    squad["last_name"] = squad["last_name"].fillna(squad["ln"])
+    squad["mv_change_yesterday"] = squad["mv"] - previous["mv"]
+    squad["mv"] = squad["mv"].fillna(squad["live_mv"])
 
-    # Rename mv_change_1d to mv_change_yesterday for better understanding
-    squad_df = squad_df.rename(columns={"mv_change_1d": "mv_change_yesterday"})
-
-    # Rename "mv_x" to "mv" for better understanding
-    squad_df = squad_df.rename(columns={"mv_x": "mv"})
-
-    # Keep only relevant columns
-    squad_df = squad_df[["last_name", "team_name", "mv", "mv_change_yesterday", "predicted_mv_target", "s_11_prob"]]
-
-    return squad_df 
+    forecasts = today_df_results.loc[pd.to_datetime(today_df_results["date"]) == latest,
+                                     ["player_id", "predicted_mv_target"]].copy()
+    forecasts["player_id"] = forecasts["player_id"].astype(str)
+    squad = squad.join(forecasts.drop_duplicates("player_id").set_index("player_id"))
+    columns = ["last_name", "team_name", "mv", "mv_change_yesterday", "predicted_mv_target", "s_11_prob"]
+    return squad[columns].sort_values("predicted_mv_target", ascending=False, kind="stable").reset_index(drop=True)
 
 
 # TODO Add fail-safe check before player expires if the prob (starting 11) is still high, so no injuries or anything. if it dropped. dont bid / reccommend

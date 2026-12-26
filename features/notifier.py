@@ -79,6 +79,18 @@ def _budget_table(managers, *, debug=False):
     return f'{TABLE}{_header(labels)}<tbody>{"".join(rows) or EMPTY}</tbody></table>'
 
 
+def _squad_change(squad):
+    if squad.empty:
+        return ""
+    changes = squad["mv_change_yesterday"].dropna()
+    if changes.empty:
+        return "Squad value change (1d) unavailable"
+    amount = _money(changes.sum(), change=True)
+    if len(changes) < len(squad):
+        return f"Partial change (1d) · {amount} € · {len(changes)} of {len(squad)} players"
+    return f"Squad value change (1d) · {amount} €"
+
+
 def _predictions(frame, *, market=False):
     rows = []
     for player in frame.to_dict("records"):
@@ -125,6 +137,12 @@ def _refresh_url():
 def render_report(budget_df, market_df, squad_df, today, *, workflow_url=None, refresh_url=None):
     """Build the report separately from SMTP so it can be previewed offline."""
     managers = budget_df.sort_values("Total Wealth", ascending=False, kind="stable").to_dict("records")
+    squad_change = _squad_change(squad_df)
+    squad_summary = ""
+    if squad_change:
+        squad_summary = f"""<div style="background:#eff4f7;padding:12px 10px">
+<b style="font-size:16px">{squad_change}</b>
+<div class="detail">Latest market value changes for your current squad, including new signings.</div></div>"""
     refresh = ""
     if refresh_url:
         refresh = f"""
@@ -180,6 +198,7 @@ p {{font-size:13px;margin:5px 0 12px;color:#526779}}
 <p>Forecast shows the next change in value. 1d shows the previous change.</p>
 {_predictions(market_df, market=True)}
 <h2>Your squad</h2>
+{squad_summary}
 {_predictions(squad_df)}
 <h2>Budget details &middot; Debug</h2>
 <p>API is your actual balance. Projections assume daily logins. Partial rows have gaps listed below the manager’s name. Possible extra shows unresolved awards excluded from the budget.</p>
@@ -205,6 +224,9 @@ def send_mail(budget_df, market_df, squad_df, email):
     workflow_url = _workflow_url()
     refresh_url = _refresh_url()
     text = "Open the HTML version to view your KickAdvisor Plus report."
+    squad_change = _squad_change(squad_df)
+    if squad_change:
+        text += f"\n\n{squad_change}"
     if refresh_url:
         text += f"\n\nEmail me a fresh report (private, single use, valid for 48 hours)\n{refresh_url}"
     elif workflow_url:
