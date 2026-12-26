@@ -28,6 +28,8 @@ Die Marktwertprognose und der tägliche Versand stammen aus dem Original. Bei de
 
 **Wie stark wächst mein aktueller Kader?** Unter **Your squad** zeigt **Squad value change (1d)** die Summe der letzten täglichen Marktwertänderungen aller Spieler, die du jetzt im Kader hast. Auch bei frischen Käufen zählt die volle Tagesänderung. Wertverluste werden abgezogen. Kaufpreise und Verkaufserlöse spielen dabei keine Rolle. Fehlen einzelne Marktwerte, zeigt **Partial change** die Teilsumme und die Anzahl der berücksichtigten Spieler.
 
+Für alle Manager steht derselbe Tageswert in der ersten Tabelle direkt unter **Total Wealth**. Die kleine Zeile **1d** bezieht sich nur auf den aktuellen Kader. Kontobewegungen und Prämien bleiben außen vor. Ein Sternchen kennzeichnet eine Teilsumme, ein Strich fehlende Daten.
+
 ## Muss ich einen Reset eintragen?
 
 **Nein.** Euer Admin setzt die Liga wie gewohnt in Kickbase zurück. Beim nächsten Lauf liest KickAdvisor Plus den neuen Zeitpunkt und das Startbudget automatisch aus der Ligaübersicht. Das gilt für den Soft Reset im Winter und den Hard Reset zum Saisonwechsel. Ihr müsst im Tool keinen Reset-Typ auswählen.

@@ -52,6 +52,16 @@ def _header(labels):
     return f'<thead><tr bgcolor="#17344a" style="color:#ffffff">{cells}</tr></thead>'
 
 
+def _manager_change(manager):
+    if "Squad 1d" not in manager:
+        return ""
+    change = manager["Squad 1d"]
+    color = "#526779" if pd.isna(change) or change == 0 else ("#047456" if change > 0 else "#b33340")
+    mark = "*" if manager.get("Partial 1d") else ""
+    return (f'<small style="display:block;font-size:11px;color:{color}">'
+            f'1d {_money(change, change=True)}{mark}</small>')
+
+
 def _budget_table(managers, *, debug=False):
     pairs = DEBUG_FIELDS if debug else BUDGET_FIELDS
     labels = [f'<span class="pair">{first if first != "User" else "Manager"}</span>'
@@ -72,7 +82,8 @@ def _budget_table(managers, *, debug=False):
                 f'<b class="pair" style="display:block">{value}</b>'
                 f'<span class="pair amount" style="display:block">'
                 f'<small class="mobile-label" style="display:block">{second}</small>'
-                f'{_money(manager.get(second))}</span></td>'
+                f'{_money(manager.get(second))}'
+                f'{_manager_change(manager) if second == "Total Wealth" else ""}</span></td>'
             )
         highlight = ' bgcolor="#e6f7f1"' if not debug and manager.get("Source") == "API" else ""
         rows.append(f'<tr{highlight}>{"".join(cells)}</tr>')
@@ -137,6 +148,13 @@ def _refresh_url():
 def render_report(budget_df, market_df, squad_df, today, *, workflow_url=None, refresh_url=None):
     """Build the report separately from SMTP so it can be previewed offline."""
     managers = budget_df.sort_values("Total Wealth", ascending=False, kind="stable").to_dict("records")
+    change_note = ""
+    if "Squad 1d" in budget_df:
+        change_note = "<br>1d shows the latest market value change of each current squad."
+        if any(manager.get("Partial 1d") for manager in managers):
+            change_note += " * Partial total."
+        if budget_df["Squad 1d"].isna().any():
+            change_note += " — Unavailable."
     squad_change = _squad_change(squad_df)
     squad_summary = ""
     if squad_change:
@@ -193,7 +211,7 @@ p {{font-size:13px;margin:5px 0 12px;color:#526779}}
 <p>Ranked by total wealth &middot; All amounts in €</p>
 </div>
 {_budget_table(managers)}
-<p style="margin-top:8px">Your balance is highlighted. Other balances are projections.</p>
+<p style="margin-top:8px">Your balance is highlighted. Other balances are projections.{change_note}</p>
 <h2>Transfer market</h2>
 <p>Forecast shows the next change in value. 1d shows the previous change.</p>
 {_predictions(market_df, market=True)}

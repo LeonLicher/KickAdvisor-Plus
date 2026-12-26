@@ -15,6 +15,7 @@ class ReportTests(unittest.TestCase):
             "User": "User <A>", "Budget": 53_010_000, "Team Value": 99_302_596,
             "Total Wealth": 152_312_596, "Max Negative": -50_263_156,
             "Available Budget": 103_273_156, "Source": "Projected",
+            "Squad 1d": 1_234_567, "Partial 1d": False,
             "Net Trades": 2_500_000, "Auto Sales": 0, "Point Cash": 0,
             "Login": 10_000, "Awards": 500_000, "Possible extra": 0, "Notes": "",
         }
@@ -58,6 +59,27 @@ class ReportTests(unittest.TestCase):
                              pd.concat([self.squad] * 25), "25-12-2026",
                              refresh_url="https://example.netlify.app/#" + "a" * 108)
         self.assertLess(len(full.encode("utf-8")), 100_000)
+
+    def test_manager_changes_stay_in_wealth_cells_and_out_of_debug(self):
+        budgets = self.budgets.copy()
+        budgets["Squad 1d"] = [-65_000, 1_234_567]
+        budgets["Partial 1d"] = [True, False]
+        html = render_report(budgets, self.market, self.squad, "25-12-2026")
+        main, debug = html.split("<table ")[1::3]
+        first, second = main.split("<tbody>")[1].split("</tbody>")[0].split("</tr>")[:2]
+        for row, amount, color in [(first, "+1.234.567", "#047456"), (second, "-65.000*", "#b33340")]:
+            self.assertEqual(row.count("<td "), 3)
+            wealth = row.split("</td>")[0].split("Total Wealth")[1]
+            self.assertIn(f"1d {amount}", wealth)
+            self.assertIn(color, wealth)
+            self.assertNotIn(f"1d {amount}", debug)
+        self.assertIn("* Partial total", main)
+        budgets["Squad 1d"] = [None, 0]
+        budgets["Partial 1d"] = False
+        html = render_report(budgets, self.market, self.squad, "25-12-2026")
+        self.assertIn("1d —", html)
+        self.assertIn("1d 0", html)
+        self.assertNotIn("* Partial total", html)
 
     def test_squad_net_change_and_missing_prices(self):
         for changes, expected in [

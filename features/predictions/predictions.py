@@ -1,5 +1,7 @@
 from kickbase_api.league import get_league_players_on_market
+from kickbase_api.manager import get_manager_squad
 from kickbase_api.user import get_players_in_squad
+from requests import RequestException
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import pandas as pd
@@ -33,7 +35,21 @@ def live_data_predictions(today_df, model, features):
     return today_df_results
 
 
-def join_current_squad(token, league_id, today_df_results, player_df):
+def latest_player_values(player_df):
+    """Compare the same two market updates for everyone, including players without forecasts."""
+    prices = player_df.loc[player_df["mv"] > 0, ["player_id", "last_name", "team_name", "date", "mv"]].copy()
+    prices["player_id"] = prices["player_id"].astype(str)
+    prices["date"] = pd.to_datetime(prices["date"])
+    prices = prices.drop_duplicates(["player_id", "date"]).set_index("player_id")
+    # A newly listed player can already have a quote for the next update.
+    latest = prices.groupby(level=0)["date"].max().mode().max()
+    current = prices[prices["date"] == latest].copy()
+    previous = prices[prices["date"] == latest - pd.Timedelta(days=1)]
+    current["mv_change_yesterday"] = current["mv"] - previous["mv"]
+    return current
+
+
+def join_current_squad(token, league_id, today_df_results, values):
     """Price today's roster at both updates, regardless of purchase date or forecast availability."""
     players = get_players_in_squad(token, league_id)["it"]
     squad = pd.DataFrame(players, columns=["i", "ln", "mv", "prob"]).rename(
@@ -42,19 +58,9 @@ def join_current_squad(token, league_id, today_df_results, player_df):
     squad["player_id"] = squad["player_id"].astype(str)
     squad = squad.drop_duplicates("player_id").set_index("player_id")
 
-    # The unfiltered history includes players without a prediction and future
-    # match dates without a price. Compare the same two dates for every player.
-    prices = player_df.loc[player_df["mv"] > 0, ["player_id", "last_name", "team_name", "date", "mv"]].copy()
-    prices["player_id"] = prices["player_id"].astype(str)
-    prices = prices[prices["player_id"].isin(squad.index)].copy()
-    prices["date"] = pd.to_datetime(prices["date"])
-    latest = prices["date"].max()
-    prices = prices.drop_duplicates(["player_id", "date"]).set_index("player_id")
-    current = prices[prices["date"] == latest]
-    previous = prices[prices["date"] == latest - pd.Timedelta(days=1)]
-    squad = squad.join(current[["last_name", "team_name", "mv"]])
+    latest = values["date"].max()
+    squad = squad.join(values)
     squad["last_name"] = squad["last_name"].fillna(squad["ln"])
-    squad["mv_change_yesterday"] = squad["mv"] - previous["mv"]
     squad["mv"] = squad["mv"].fillna(squad["live_mv"])
 
     forecasts = today_df_results.loc[pd.to_datetime(today_df_results["date"]) == latest,
@@ -63,6 +69,29 @@ def join_current_squad(token, league_id, today_df_results, player_df):
     squad = squad.join(forecasts.drop_duplicates("player_id").set_index("player_id"))
     columns = ["last_name", "team_name", "mv", "mv_change_yesterday", "predicted_mv_target", "s_11_prob"]
     return squad[columns].sort_values("predicted_mv_target", ascending=False, kind="stable").reset_index(drop=True)
+
+
+def add_manager_squad_changes(token, league_id, budgets, values, own_squad):
+    """Sum current holdings, independent of trades and changes to cash balances."""
+    totals, partial = [], []
+    for uid, manager in budgets.iterrows():
+        if manager["Source"] == "API":
+            changes = own_squad["mv_change_yesterday"]
+        else:
+            try:
+                roster = get_manager_squad(token, league_id, uid)
+            except (RequestException, KeyError, TypeError, ValueError):
+                # An unavailable roster should not suppress the rest of the report.
+                totals.append(None)
+                partial.append(False)
+                continue
+            changes = values["mv_change_yesterday"].reindex(roster.keys())
+        total = changes.sum(min_count=1)
+        if changes.empty and manager["Team Value"] == 0:
+            total = 0
+        totals.append(total)
+        partial.append(pd.notna(total) and changes.isna().any())
+    return budgets.assign(**{"Squad 1d": totals, "Partial 1d": partial})
 
 
 # TODO Add fail-safe check before player expires if the prob (starting 11) is still high, so no injuries or anything. if it dropped. dont bid / reccommend

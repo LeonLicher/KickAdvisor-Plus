@@ -222,7 +222,7 @@ def calc_manager_budgets(token, league_id, league_start_date=None, start_budget=
             cash, daily, prizes = projected, assumed_login, public_prizes
             status = "Projected" if not issues else "Partial"
         rows.append({
-            "User": name, "Budget": cash, "Team Value": int(info["tv"]),
+            "Manager ID": uid, "User": name, "Budget": cash, "Team Value": int(info["tv"]),
             "Total Wealth": int(info["tv"]) + cash, "Source": status,
             "Net Trades": net, "Auto Sales": forced, "Point Cash": payout,
             "Login": daily, "Awards": prizes, "Possible extra": possible_extra,
@@ -232,7 +232,8 @@ def calc_manager_budgets(token, league_id, league_start_date=None, start_budget=
     save_history(Path(history_dir), history)
     if show_achievements:
         print_achievements(catalogue, history, managers)
-    result = pd.DataFrame(rows)
+    # Keep a stable key for the squad lookup even when two managers share a name.
+    result = pd.DataFrame(rows).set_index("Manager ID")
     result["Max Negative"] = -(result["Total Wealth"] * 33 // 100)
     result["Available Budget"] = result["Budget"] - result["Max Negative"]
-    return result.sort_values("Total Wealth", ascending=False, ignore_index=True)
+    return result.sort_values("Total Wealth", ascending=False)

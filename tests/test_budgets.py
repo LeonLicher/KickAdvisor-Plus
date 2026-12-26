@@ -262,7 +262,9 @@ class ReplayTests(unittest.TestCase):
             patch("features.budgets.record_squad_values", return_value={}),
             patch("features.budgets.get_budget", return_value=50_510_001),
         ):
-            rows = calc_manager_budgets("token", 1, now=NOW, history_dir=self.root).set_index("Source")
+            rows = calc_manager_budgets("token", 1, now=NOW, history_dir=self.root)
+            self.assertEqual(rows["Source"].to_dict(), {"me": "API", "other": "Projected"})
+            rows = rows.set_index("Source")
         period = next(iter(json.loads((self.root / "history.json").read_text())["periods"].values()))
         audit = period["validation"]["2026-12-24"][0]
         self.assertEqual(audit["public_gap"], 500_001)
