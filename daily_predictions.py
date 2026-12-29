@@ -98,8 +98,9 @@ save_player_data_to_db(token, competition_ids, last_mv_values, last_pfm_values, 
 player_df = load_player_data_from_db()
 print("\nData loaded from database.")
 
-# Preprocess the data and spit the data
-proc_player_df, today_df = preprocess_player_data(player_df)
+# Use the same market update for forecasts and squad changes.
+values = latest_player_values(player_df)
+proc_player_df, today_df = preprocess_player_data(player_df, values["date"].max())
 X_train, X_test, y_train, y_test = split_data(proc_player_df, features, target)
 print("\nData preprocessed.")
 
@@ -117,7 +118,6 @@ print("\n=== Market Recommendations ===")
 display(market_recommendations_df)
 
 # Join with current players on the team
-values = latest_player_values(player_df)
 squad_recommendations_df = join_current_squad(token, league_id, live_predictions_df, values)
 manager_budgets_df = add_manager_squad_changes(
     token, league_id, manager_budgets_df, values, squad_recommendations_df

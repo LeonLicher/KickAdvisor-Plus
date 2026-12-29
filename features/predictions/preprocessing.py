@@ -1,9 +1,7 @@
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 import pandas as pd
 import numpy as np
 
-def preprocess_player_data(df):
+def preprocess_player_data(df, market_date):
     """Preprocess the player data for modeling"""
     
     # 1. Sort and filter
@@ -66,16 +64,9 @@ def preprocess_player_data(df):
         "won": -1
     })
 
-    # 7. Cutout todays values and store them
-    now = datetime.now(ZoneInfo("Europe/Berlin"))
-    cutoff_time = now.replace(hour=22, minute=15, second=0, microsecond=0)
-    max_date = (now - timedelta(days=1)) if now <= cutoff_time else now
-    max_date = max_date.date()
-
-    today_df = df[df["date"].dt.date >= max_date]
-
-    # Drop those values from today from df
-    df = df[df["date"].dt.date < max_date]
+    # 7. The evening update can arrive on either side of the scheduled run.
+    today_df = df[(df["date"] == market_date) & (df["mv"] > 0)].drop_duplicates("player_id")
+    df = df[df["date"] < market_date]
 
     # 8. Drop rows with NaN in critical columns
     df = df.dropna(subset=["mv_change_1d", "next_day", "next_md", "days_to_next", "mv_next_day", "mv_target", "mv_target_clipped"])

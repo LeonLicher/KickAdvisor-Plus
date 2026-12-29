@@ -2,7 +2,8 @@ name: Run Daily Predictions
 
 on:
   schedule:
-    - cron: '30 21 * * *'  # Every day at 21:30 UTC
+    - cron: '7 22 * * *'
+      timezone: 'Europe/Berlin'
   workflow_dispatch:
     inputs:
       budgets_only:
@@ -12,6 +13,8 @@ on:
 
 jobs:
   run-daily-predictions:
+    # Netlify dispatches the same workflow manually when enabled.
+    if: github.event_name != 'schedule' || vars.REPORT_SCHEDULER != 'netlify'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

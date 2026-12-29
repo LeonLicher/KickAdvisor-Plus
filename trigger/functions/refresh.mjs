@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getStore } from "@netlify/blobs";
+import { dispatchReport } from "../lib/dispatch.mjs";
 
 const response = (status) => new Response(null, {
   status, headers: { "Cache-Control": "no-store" },
@@ -34,19 +35,7 @@ export async function refresh(request, env, openStore, dispatch) {
   try {
     const error = await reserve(openStore(), id, Number(expires), now);
     if (error) return response(error);
-    const url = "https://api.github.com/repos/" + repo + "/actions/workflows/actions.yml/dispatches";
-    const result = await dispatch(url, {
-      method: "POST",
-      redirect: "error",
-      headers: {
-        Authorization: "Bearer " + token,
-        Accept: "application/vnd.github+json",
-        "User-Agent": "KickAdvisor-Plus",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ ref: "main", inputs: { budgets_only: false } }),
-      signal: AbortSignal.timeout(10000),
-    });
+    const result = await dispatchReport(repo, token, dispatch);
     return response(result.ok ? 202 : 502);
   } catch {
     // Keep the reservation on timeout. GitHub may already have accepted the run.

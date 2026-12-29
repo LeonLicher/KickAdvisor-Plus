@@ -5,6 +5,7 @@ import pandas as pd
 from requests import HTTPError
 
 from features.predictions.predictions import add_manager_squad_changes, join_current_squad, latest_player_values
+from features.predictions.preprocessing import preprocess_player_data
 
 
 class SquadTests(unittest.TestCase):
@@ -24,6 +25,19 @@ class SquadTests(unittest.TestCase):
             ("1", "2026-12-25", 10_000),
             ("3", "2026-12-25", 99_000),
         ], columns=["player_id", "date", "predicted_mv_target"])
+
+    def test_forecast_uses_only_the_common_update_before_and_after_publication(self):
+        history = self.history.assign(team_id=1, t1=1, t2=2, md="2026-12-27")
+        for date, expected in [("2026-12-25", [1, 2, 3]), ("2026-12-26", [1, 2])]:
+            with self.subTest(date=date):
+                if date == "2026-12-26":
+                    history.loc[2, "mv"] = 1_200_000
+                    history.loc[len(history)] = history.iloc[2].to_dict() | {"player_id": 2}
+                values = latest_player_values(history)
+                training, forecast = preprocess_player_data(history, values["date"].max())
+                self.assertEqual(forecast["player_id"].tolist(), expected)
+                self.assertTrue((forecast["date"] == pd.Timestamp(date)).all())
+                self.assertTrue((training["date"] < pd.Timestamp(date)).all())
 
     @patch("features.predictions.predictions.get_players_in_squad")
     def test_current_roster_counts_new_signing_without_forecast_once(self, roster):

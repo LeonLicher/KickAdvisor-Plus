@@ -2,7 +2,7 @@ from kickbase_api.league import get_league_players_on_market
 from kickbase_api.manager import get_manager_squad
 from kickbase_api.user import get_players_in_squad
 from requests import RequestException
-from datetime import datetime, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 import pandas as pd
 import numpy as np
@@ -19,12 +19,6 @@ def live_data_predictions(today_df, model, features):
 
     # Sort by predicted_mv_target descending
     today_df_results = today_df_results.sort_values("predicted_mv_target", ascending=False)
-
-    # Filter date to today or yesterday if before 22:15, because mv is updated around 22:15
-    now = datetime.now(ZoneInfo("Europe/Berlin"))
-    cutoff_time = now.replace(hour=22, minute=15, second=0, microsecond=0)
-    date = (now - timedelta(days=1)) if now <= cutoff_time else now
-    date = date.date()
 
     # Drop rows where NaN mv
     today_df_results = today_df_results.dropna(subset=["mv"])

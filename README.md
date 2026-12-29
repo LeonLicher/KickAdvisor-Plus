@@ -71,7 +71,7 @@ Du brauchst Python 3.11, ein Kickbase-Konto und eine Liga. Die Budgetregeln sind
 
 ## Tägliche E-Mail einrichten
 
-Der [Workflow](.github/workflows/actions.yml) läuft über GitHub Actions. Dein Rechner kann ausbleiben. Geplant ist **21:30 Uhr UTC**, in Deutschland also **22:30 Uhr im Winter** und **23:30 Uhr im Sommer**. Der Start kann sich verzögern.
+Der [Workflow](.github/workflows/actions.yml) ist täglich für **22:07 Uhr deutscher Zeit** geplant. Die Umstellung zwischen Sommer- und Winterzeit erfolgt automatisch. Dein Rechner kann ausbleiben. GitHub Actions kann den Start verzögern. Die Mail kommt nach Abschluss der Berechnung. Für Prognosen und Kaderveränderungen zählt der letzte gemeinsame Marktwertstand.
 
 > [!IMPORTANT]
 > In öffentlichen Repositories sind die Actions-Logs öffentlich. Bei einem vollständigen Lauf **ohne** `EMAIL_USER` landen die Tabellen im Log. Richte Gmail vor dem Aktivieren des Zeitplans ein oder nutze den lokalen Modus. Der manuelle Budgetcheck unterdrückt die Tabellenausgabe auf GitHub.
@@ -106,6 +106,12 @@ Der private Link gilt einmalig für 48 Stunden. Wer die Mail erhält, kann ihn v
 2. Erzeuge für `REPORT_TRIGGER_KEY` einen eigenen zufälligen Schlüssel mit `python -c "import secrets; print(secrets.token_hex(32))"`. Hinterlege ihn als GitHub Actions Secret und als Netlify-Secret mit demselben Namen. Setze in Netlify außerdem `REPORT_REPOSITORY` auf `Benutzername/Repository` und `REPORT_GITHUB_TOKEN` als Secret auf den Token. Die Netlify-Funktion benötigt alle drei Werte in der Produktionsumgebung.
 3. Führe im Ordner [trigger](trigger) mit Node.js und der Netlify CLI nacheinander `npm ci`, `npm test`, `netlify link` und `netlify deploy --prod --no-build` aus. Bei Änderungen am Token oder am Funktionscode erneut deployen.
 4. Setze die GitHub Actions **Variable** `REPORT_TRIGGER_URL` auf die HTTPS-Adresse deines Netlify-Projekts ohne Pfad. Starte den Workflow einmal manuell, um die erste Mail mit dem Button zu erhalten.
+
+**Optionaler Zeitplan über Netlify**
+
+Wenn GitHub geplante Läufe häufig verspätet startet, kannst du den Bericht über Netlify anfordern. Setze dazu in Netlify für die Produktionsumgebung `REPORT_SCHEDULER=netlify` und deploye erneut. Prüfe, ob die Funktion `daily-report` als geplant angezeigt wird. Setze anschließend in GitHub Actions die Repository-Variable `REPORT_SCHEDULER` ebenfalls auf `netlify`. So überspringt GitHub den eigenen Zeitplan und versendet keinen zweiten Bericht. Manuelle Läufe und der Mail-Button bleiben verfügbar.
+
+Netlify prüft um 20:07 und 21:07 Uhr UTC, welcher Termin in Berlin auf 22:07 Uhr fällt. Die Funktion reserviert jeden Tag vor dem Aufruf einmalig. Prüfe bei einem abgelaufenen Token oder einem Verbindungsfehler die Läufe in GitHub Actions und starte fehlende Berichte manuell. Für die Rückkehr zum GitHub-Zeitplan entferne beide Variablen und deploye Netlify erneut.
 
 Ohne diese Einrichtung öffnet **Open report workflow** in den von GitHub verschickten Berichten den Workflow des Forks. Wähle dort **Run workflow**, lass den Budgetcheck deaktiviert und bestätige mit **Run workflow**.
 
